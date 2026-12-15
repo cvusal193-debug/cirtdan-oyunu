@@ -26,11 +26,14 @@ jobs:
           java-version: 21
 
       - name: Extract project
-        run: unzip -q cirtdan-android-ready-4.zip -d source
+        run: |
+          unzip -q cirtdan-android-ready-4.zip -d source
+          PROJECT_DIR=$(dirname "$(find source -name package.json | head -n 1)")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
 
       - name: Install and prepare Android
-        working-directory: source
         run: |
+          cd "$PROJECT_DIR"
           npm install
           npx cap add android
           npx cap sync android
@@ -42,7 +45,7 @@ jobs:
           from PIL import Image
           import os
           img = Image.open("icon-512.png").convert("RGBA")
-          base = "source/android/app/src/main/res"
+          base = os.path.join(os.environ["PROJECT_DIR"], "android/app/src/main/res")
           sizes = {
               "mipmap-mdpi": 48,
               "mipmap-hdpi": 72,
@@ -59,8 +62,9 @@ jobs:
           PY
 
       - name: Build APK
-        working-directory: source/android
+        working-directory: source
         run: |
+          cd "$PROJECT_DIR/android"
           chmod +x gradlew
           ./gradlew assembleDebug
 
@@ -68,4 +72,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: cirtdan-apk
-          path: source/android/app/build/outputs/apk/debug/app-debug.apk
+          path: source/**/android/app/build/outputs/apk/debug/app-debug.apk
