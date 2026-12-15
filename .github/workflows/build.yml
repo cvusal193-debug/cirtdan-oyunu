@@ -1,3 +1,4 @@
+
 name: Cirtdan APK Build
 
 on:
@@ -9,9 +10,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Get project
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Node
@@ -25,21 +25,42 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Extract game
-        run: |
-          unzip -q cirtdan-android-ready-4.zip -d source
+      - name: Extract project
+        run: unzip -q cirtdan-android-ready-4.zip -d source
 
-      - name: Install dependencies
-        working-directory: source/cirtdan
+      - name: Install and prepare Android
+        working-directory: source
         run: |
-           install
+          npm install
           npx cap add android
           npx cap sync android
 
-      - name: Build APK
-        working-directory: source/cirtdan
+      - name: Generate launcher icons
         run: |
-          cd android
+          python -m pip install pillow
+          python - <<'PY'
+          from PIL import Image
+          import os
+          img = Image.open("icon-512.png").convert("RGBA")
+          base = "source/android/app/src/main/res"
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192
+          }
+          for folder, size in sizes.items():
+              path = os.path.join(base, folder)
+              os.makedirs(path, exist_ok=True)
+              icon = img.resize((size, size), Image.Resampling.LANCZOS)
+              icon.save(os.path.join(path, "ic_launcher.png"))
+              icon.save(os.path.join(path, "ic_launcher_round.png"))
+          PY
+
+      - name: Build APK
+        working-directory: source/android
+        run: |
           chmod +x gradlew
           ./gradlew assembleDebug
 
@@ -47,4 +68,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: cirtdan-apk
-          path: source/cirtdan/android/app/build/outputs/apk/debug/app-debug.apk
+          path: source/android/app/build/outputs/apk/debug/app-debug.apk
